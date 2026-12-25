@@ -1,0 +1,714 @@
+<!DOCTYPE html>
+<html lang="tr">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>HORIZON APEX - 3D Yarış & Drift Festivali</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+    <link href="https://fonts.googleapis.com/css2?family=Chakra+Petch:ital,wght@0,500;0,700;1,700&family=Inter:wght@400;600;800&display=swap" rel="stylesheet">
+    <style>
+        * { margin: 0; padding: 0; box-sizing: border-box; user-select: none; -webkit-user-select: none; }
+        body, html { width: 100%; height: 100%; overflow: hidden; background: #0d1117; font-family: 'Inter', sans-serif; color: #fff; }
+        #game-canvas { display: block; width: 100%; height: 100%; }
+        .font-race { font-family: 'Chakra Petch', sans-serif; }
+        .hud-panel {
+            background: rgba(15, 20, 30, 0.65);
+            backdrop-filter: blur(10px);
+            -webkit-backdrop-filter: blur(10px);
+            border: 1px solid rgba(255, 255, 255, 0.16);
+            box-shadow: 0 8px 32px rgba(0, 0, 0, 0.4);
+        }
+        .horizon-grad {
+            background: linear-gradient(90deg, #ff3366, #ff9933, #ffd166);
+            -webkit-background-clip: text;
+            -webkit-text-fill-color: transparent;
+        }
+        .touch-btn {
+            background: rgba(20, 25, 38, 0.72);
+            border: 1px solid rgba(255, 255, 255, 0.25);
+            backdrop-filter: blur(6px);
+            border-radius: 14px;
+            display: flex; align-items: center; justify-content: center;
+            font-weight: 800; color: #fff;
+        }
+        .touch-btn:active { transform: scale(0.92); background: rgba(255, 51, 102, 0.65); }
+    </style>
+</head>
+<body class="relative w-full h-full overflow-hidden">
+
+    <canvas id="game-canvas"></canvas>
+
+    <!-- Başlangıç Ekranı -->
+    <div id="start-screen" class="fixed inset-0 z-50 flex flex-col items-center justify-center bg-gradient-to-br from-slate-950/90 via-rose-950/75 to-amber-900/60 transition-opacity duration-500 p-4">
+        <div class="text-center max-w-2xl">
+            <p class="text-xs sm:text-sm tracking-[0.4em] text-amber-300 uppercase font-bold mb-2">Horizon Festival Edition</p>
+            <h1 class="font-race italic font-bold text-6xl sm:text-8xl tracking-tight leading-none horizon-grad drop-shadow-2xl">
+                HORIZON APEX
+            </h1>
+            <p class="mt-3 text-sm sm:text-base text-slate-200 max-w-md mx-auto">
+                Açık dünya asfalt pistte yüksek hız, drift zincirleri, hız kapanları, rakipler ve nitro ile festivalin rekorunu kır!
+            </p>
+            <div class="mt-8 flex flex-col sm:flex-row items-center justify-center gap-4">
+                <button id="play-btn" class="px-10 py-3.5 rounded-full font-race italic font-bold text-2xl tracking-wider bg-gradient-to-r from-rose-500 via-orange-400 to-amber-300 text-slate-950 shadow-[0_0_30px_rgba(255,51,102,0.55)] hover:scale-105 active:scale-95 transition cursor-pointer">
+                    FESTİVALE KATIL
+                </button>
+            </div>
+            <!-- Harita Seçimi -->
+            <div class="mt-5 flex flex-wrap justify-center gap-2">
+                <button class="map-select-btn hud-panel px-4 py-2 rounded-xl text-xs font-bold border-2 border-amber-400 text-amber-300 cursor-pointer" data-map="0">🌲 Festival Horizon</button>
+                <button class="map-select-btn hud-panel px-4 py-2 rounded-xl text-xs font-bold border border-white/20 text-white/80 cursor-pointer" data-map="1">🏜️ Canyon Drift</button>
+                <button class="map-select-btn hud-panel px-4 py-2 rounded-xl text-xs font-bold border border-white/20 text-white/80 cursor-pointer" data-map="2">🌃 Neon Tokyo</button>
+            </div>
+            <div class="mt-7 flex flex-wrap justify-center gap-2 text-xs text-white/80">
+                <span class="hud-panel px-3 py-1 rounded-full"><b>W/A/S/D</b> Sürüş</span>
+                <span class="hud-panel px-3 py-1 rounded-full"><b>SPACE</b> El Freni / Drift</span>
+                <span class="hud-panel px-3 py-1 rounded-full"><b>SHIFT</b> Nitro (NOS)</span>
+                <span class="hud-panel px-3 py-1 rounded-full"><b>C</b> Araç Değiştir</span>
+                <span class="hud-panel px-3 py-1 rounded-full"><b>M</b> Harita Değiştir</span>
+            </div>
+        </div>
+    </div>
+
+    <!-- HUD -->
+    <div id="hud" class="fixed inset-0 z-20 pointer-events-none hidden">
+        <!-- Sol Üst: Skor, Sıra, Tur ve Hız Kapanı -->
+        <div class="absolute top-4 left-4 flex flex-col gap-2">
+            <div class="hud-panel px-4 py-2 rounded-xl border-l-4 border-l-rose-500">
+                <div class="text-[10px] uppercase tracking-widest text-rose-300 font-bold">Toplam Skor</div>
+                <div id="score-val" class="font-race text-3xl font-bold text-white leading-none">0</div>
+            </div>
+            <div class="hud-panel px-4 py-1.5 rounded-xl flex items-center gap-3 text-xs">
+                <div><span class="text-slate-400">SIRA:</span> <b id="pos-val" class="text-rose-400 font-race text-base">1/6</b></div>
+                <div><span class="text-slate-400">TUR:</span> <b id="lap-val" class="text-amber-300 font-race text-base">1</b></div>
+                <div><span class="text-slate-400">REKOR:</span> <b id="top-speed-val" class="text-cyan-300 font-race text-base">0</b> km/h</div>
+            </div>
+        </div>
+
+        <!-- Sağ Üst: Harita, Araç Seçimi & Ses -->
+        <div class="absolute top-4 right-4 flex items-center gap-2 pointer-events-auto">
+            <button id="map-btn" class="hud-panel px-3.5 py-2 rounded-xl text-xs font-bold text-cyan-300 hover:bg-white/10 transition cursor-pointer">
+                [M] <span id="map-name">Festival Horizon</span>
+            </button>
+            <button id="car-btn" class="hud-panel px-3.5 py-2 rounded-xl text-xs font-bold text-amber-300 hover:bg-white/10 transition cursor-pointer">
+                [C] <span id="car-name">APEX GT-R</span>
+            </button>
+            <button id="sound-btn" class="hud-panel w-10 h-10 rounded-xl flex items-center justify-center text-lg hover:bg-white/10 transition cursor-pointer">
+                🔊
+            </button>
+        </div>
+
+        <!-- Üst Orta: Drift Puanı ve Bildirimler -->
+        <div class="absolute top-6 left-1/2 -translate-x-1/2 flex flex-col items-center gap-2">
+            <div id="drift-box" class="hud-panel px-6 py-2 rounded-2xl border border-amber-400/50 opacity-0 transition-opacity duration-200 text-center">
+                <div class="text-[10px] tracking-[0.25em] text-amber-300 font-bold uppercase">Drift Zinciri</div>
+                <div class="font-race text-3xl font-bold text-white leading-none">
+                    +<span id="drift-pts">0</span> <span class="text-rose-400 text-xl">x<span id="drift-mult">1</span></span>
+                </div>
+            </div>
+            <div id="toast-msg" class="hud-panel px-5 py-1.5 rounded-full text-xs sm:text-sm font-bold text-cyan-300 opacity-0 transition-opacity duration-300">
+                Horizon Apex Festivaline Hoş Geldin!
+            </div>
+        </div>
+
+        <!-- Sol Alt: Mini Harita -->
+        <div class="absolute bottom-4 left-4 hud-panel p-1.5 rounded-2xl">
+            <canvas id="minimap" width="130" height="130" class="rounded-xl block"></canvas>
+        </div>
+
+        <!-- Sağ Alt: Hız Göstergesi, Vites ve Nitro (NOS) -->
+        <div class="hidden sm:flex absolute bottom-4 right-4 hud-panel px-5 py-3 rounded-2xl flex-col items-end gap-1.5 min-w-[200px]">
+            <div class="flex items-baseline gap-2">
+                <span id="gear-val" class="font-race text-2xl font-bold text-amber-400">N</span>
+                <span id="speed-val" class="font-race text-6xl font-bold text-white leading-none">0</span>
+                <span class="text-xs font-bold text-slate-400">KM/H</span>
+            </div>
+            <div class="w-full flex items-center gap-2 mt-1">
+                <span class="text-[10px] font-bold text-cyan-300">NOS</span>
+                <div class="flex-1 h-2 bg-slate-800 rounded-full overflow-hidden">
+                    <div id="nos-bar" class="h-full bg-gradient-to-r from-cyan-400 to-blue-500 transition-all duration-100" style="width: 100%;"></div>
+                </div>
+                <span id="nos-text" class="text-[10px] font-bold text-white/80 w-8 text-right">100%</span>
+            </div>
+        </div>
+
+        <!-- Mobil Dokunmatik Kontroller -->
+        <div class="flex sm:hidden absolute bottom-4 right-4 items-center gap-2 pointer-events-auto">
+            <div class="grid grid-cols-3 gap-1">
+                <div></div>
+                <button class="touch-btn w-11 h-11 text-base" data-key="KeyW">▲</button>
+                <div></div>
+                <button class="touch-btn w-11 h-11 text-base" data-key="KeyA">◀</button>
+                <button class="touch-btn w-11 h-11 text-base" data-key="KeyS">▼</button>
+                <button class="touch-btn w-11 h-11 text-base" data-key="KeyD">▶</button>
+            </div>
+            <div class="flex flex-col gap-1.5">
+                <button class="touch-btn px-3 h-11 text-[10px]" data-key="Space">DRIFT</button>
+                <button class="touch-btn px-3 h-11 text-[10px] text-cyan-300" data-key="ShiftLeft">NOS</button>
+            </div>
+        </div>
+    </div>
+
+    <script>
+    (function() {
+        'use strict';
+
+        // --- 1. SES MOTORU (Web Audio API Motor Sesi) ---
+        let audioCtx = null, engineOsc = null, engineGain = null, soundOn = true;
+        function initAudio() {
+            if (audioCtx) return;
+            const AudioCtx = window.AudioContext || window.webkitAudioContext;
+            if (!AudioCtx) return;
+            audioCtx = new AudioCtx();
+            engineOsc = audioCtx.createOscillator();
+            engineOsc.type = 'sawtooth';
+            engineOsc.frequency.value = 60;
+            const filter = audioCtx.createBiquadFilter();
+            filter.type = 'lowpass';
+            filter.frequency.value = 320;
+            engineGain = audioCtx.createGain();
+            engineGain.gain.value = 0;
+            engineOsc.connect(filter);
+            filter.connect(engineGain);
+            engineGain.connect(audioCtx.destination);
+            engineOsc.start();
+        }
+        document.getElementById('sound-btn').addEventListener('click', () => {
+            soundOn = !soundOn;
+            document.getElementById('sound-btn').textContent = soundOn ? '🔊' : '🔇';
+            if (engineGain && audioCtx && !soundOn) engineGain.gain.setTargetAtTime(0, audioCtx.currentTime, 0.05);
+        });
+
+        // --- 2. THREE.JS SAHNE & AYDINLATMA ---
+        const canvas = document.getElementById('game-canvas');
+        const scene = new THREE.Scene();
+
+        const skyCanvas = document.createElement('canvas');
+        skyCanvas.width = 16; skyCanvas.height = 256;
+        const sCtx = skyCanvas.getContext('2d');
+        const grad = sCtx.createLinearGradient(0, 0, 0, 256);
+        grad.addColorStop(0.0, '#1d3557');
+        grad.addColorStop(0.42, '#457b9d');
+        grad.addColorStop(0.68, '#f4a261');
+        grad.addColorStop(0.88, '#ffd166');
+        grad.addColorStop(1.0, '#ffe8a3');
+        sCtx.fillStyle = grad;
+        sCtx.fillRect(0, 0, 16, 256);
+        scene.background = new THREE.CanvasTexture(skyCanvas);
+        scene.fog = new THREE.FogExp2(0xe6a172, 0.00075);
+
+        const camera = new THREE.PerspectiveCamera(65, window.innerWidth / window.innerHeight, 0.1, 2500);
+        const renderer = new THREE.WebGLRenderer({ canvas, antialias: true, powerPreference: 'high-performance' });
+        renderer.setSize(window.innerWidth, window.innerHeight);
+        renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
+        renderer.shadowMap.enabled = true;
+        renderer.toneMapping = THREE.ACESFilmicToneMapping;
+        renderer.toneMappingExposure = 1.15;
+
+        const hemiLight = new THREE.HemisphereLight(0xfff1d0, 0x3a5a40, 1.0);
+        scene.add(hemiLight);
+        const sunLight = new THREE.DirectionalLight(0xffdca2, 1.5);
+        sunLight.position.set(180, 120, -160);
+        sunLight.castShadow = true;
+        sunLight.shadow.mapSize.width = 2048;
+        sunLight.shadow.mapSize.height = 2048;
+        scene.add(sunLight);
+
+        // --- 3. ARAÇ MODELİ ---
+        const carConfigs = [
+            { name: 'APEX GT-R', color: 0xff2a5f, maxSpeed: 1.45, accel: 0.026, driftGrip: 0.945 },
+            { name: 'KAZE JDM', color: 0x00d9ff, maxSpeed: 1.38, accel: 0.029, driftGrip: 0.92 },
+            { name: 'DESERT RALLY', color: 0xffc300, maxSpeed: 1.32, accel: 0.032, driftGrip: 0.935 }
+        ];
+        let carIdx = 0;
+
+        function buildCar(color) {
+            const g = new THREE.Group();
+            const bodyMat = new THREE.MeshStandardMaterial({ color, metalness: 0.72, roughness: 0.22 });
+            const chassis = new THREE.Mesh(new THREE.BoxGeometry(2.3, 0.65, 4.8), bodyMat);
+            chassis.position.y = 0.65; chassis.castShadow = true;
+            const cabin = new THREE.Mesh(new THREE.BoxGeometry(1.85, 0.58, 2.2), new THREE.MeshStandardMaterial({ color: 0x111827, metalness: 0.9, roughness: 0.1 }));
+            cabin.position.set(0, 1.22, -0.25);
+            const spoiler = new THREE.Mesh(new THREE.BoxGeometry(2.2, 0.12, 0.55), new THREE.MeshStandardMaterial({ color: 0x111827 }));
+            spoiler.position.set(0, 1.32, -2.15);
+            const hlMat = new THREE.MeshBasicMaterial({ color: 0xfff8d6 });
+            const tlMat = new THREE.MeshBasicMaterial({ color: 0xff1e42 });
+            [-0.75, 0.75].forEach(hx => {
+                const hl = new THREE.Mesh(new THREE.BoxGeometry(0.45, 0.18, 0.1), hlMat); hl.position.set(hx, 0.72, 2.41); g.add(hl);
+                const tl = new THREE.Mesh(new THREE.BoxGeometry(0.5, 0.18, 0.1), tlMat); tl.position.set(hx, 0.75, -2.41); g.add(tl);
+            });
+            const wGeo = new THREE.CylinderGeometry(0.42, 0.42, 0.36, 14); wGeo.rotateZ(Math.PI / 2);
+            const wMat = new THREE.MeshStandardMaterial({ color: 0x141418, roughness: 0.85 });
+            const wheels = [];
+            [[-1.18, 1.45], [1.18, 1.45], [-1.18, -1.45], [1.18, -1.45]].forEach(([wx, wz]) => {
+                const w = new THREE.Mesh(wGeo, wMat); w.position.set(wx, 0.42, wz); g.add(w); wheels.push(w);
+            });
+            g.add(chassis, cabin, spoiler);
+            g.userData = { bodyMat, wheels };
+            return g;
+        }
+
+        const playerCar = buildCar(carConfigs[0].color);
+        let carAngle = 0;
+        scene.add(playerCar);
+
+        // --- 4. ÇOKLU HARİTA & YARIŞ PİSTİ ---
+        const worldGroup = new THREE.Group();
+        scene.add(worldGroup);
+
+        const mapConfigs = [
+            {
+                name: 'Festival Horizon',
+                sky: ['#1d3557', '#457b9d', '#f4a261', '#ffd166', '#ffe8a3'],
+                fog: 0xe6a172, ground: 0x386641, asphalt: 0x1e2229, curb: 0xff3366,
+                treeColor: 0x2d6a4f, trunkColor: 0x5c3d2e, hemiSky: 0xfff1d0, hemiGround: 0x3a5a40, sunInt: 1.5,
+                shape: 'oval', segments: 240
+            },
+            {
+                name: 'Canyon Drift',
+                sky: ['#2b0f1c', '#7a2832', '#d95d39', '#f18f01', '#ffd166'],
+                fog: 0xd97746, ground: 0xb56543, asphalt: 0x242024, curb: 0xff9f1c,
+                treeColor: 0x8f432b, trunkColor: 0x6b3220, hemiSky: 0xffd194, hemiGround: 0x6b3a24, sunInt: 1.7,
+                shape: 'serpentine', segments: 260
+            },
+            {
+                name: 'Neon Tokyo',
+                sky: ['#03010a', '#0c0524', '#1d0b42', '#3d1566', '#ff2e88'],
+                fog: 0x0b0420, ground: 0x11131e, asphalt: 0x0e1017, curb: 0x00f0ff,
+                treeColor: 0xff2e88, trunkColor: 0x1b1e2e, hemiSky: 0x4cc9f0, hemiGround: 0x1b1038, sunInt: 0.7,
+                shape: 'highway', segments: 260
+            }
+        ];
+
+        let currentMapIdx = 0;
+        let trackPoints = [];
+        let checkpoints = [];
+        let rivalCars = [];
+        let started = false, speed = 0, nos = 100, score = 0, topSpeed = 0, lap = 1;
+        let driftPts = 0, driftMult = 1, driftTimer = 0;
+
+        function clearWorld() {
+            while (worldGroup.children.length > 0) {
+                worldGroup.remove(worldGroup.children[0]);
+            }
+            checkpoints = [];
+            rivalCars = [];
+        }
+
+        function buildMap(idx) {
+            currentMapIdx = idx;
+            const cfg = mapConfigs[idx];
+            clearWorld();
+
+            const g = sCtx.createLinearGradient(0, 0, 0, 256);
+            [0.0, 0.42, 0.68, 0.88, 1.0].forEach((stop, i) => g.addColorStop(stop, cfg.sky[i]));
+            sCtx.fillStyle = g;
+            sCtx.fillRect(0, 0, 16, 256);
+            scene.background.needsUpdate = true;
+            scene.fog.color.setHex(cfg.fog);
+            hemiLight.color.setHex(cfg.hemiSky);
+            hemiLight.groundColor.setHex(cfg.hemiGround);
+            sunLight.intensity = cfg.sunInt;
+
+            const ground = new THREE.Mesh(
+                new THREE.PlaneGeometry(5000, 5000),
+                new THREE.MeshStandardMaterial({ color: cfg.ground, roughness: 0.95 })
+            );
+            ground.rotation.x = -Math.PI / 2;
+            ground.receiveShadow = true;
+            worldGroup.add(ground);
+
+            trackPoints = [];
+            for (let i = 0; i < cfg.segments; i++) {
+                const a = (i / cfg.segments) * Math.PI * 2;
+                let x, z;
+                if (cfg.shape === 'oval') {
+                    // Uzun dev düzlükler + geniş S virajları
+                    x = Math.cos(a) * 1150 + Math.sin(a * 4) * 140;
+                    z = Math.sin(a) * 580 + Math.cos(a * 2) * 120;
+                } else if (cfg.shape === 'serpentine') {
+                    // Keskin virajlı dev kanyon drift pisti
+                    const r = 820 + Math.sin(a * 5) * 280 + Math.cos(a * 3) * 190;
+                    x = Math.cos(a) * r;
+                    z = Math.sin(a) * r * 0.85;
+                } else {
+                    // Neon Tokyo: Uzun dikdörtgenimsi otoyol + köşeli dönüşler
+                    const sq = Math.pow(Math.abs(Math.cos(a)), 0.45) * Math.sign(Math.cos(a));
+                    const sqZ = Math.pow(Math.abs(Math.sin(a)), 0.45) * Math.sign(Math.sin(a));
+                    x = sq * 1050;
+                    z = sqZ * 780;
+                }
+                trackPoints.push(new THREE.Vector3(x, 0.08, z));
+            }
+
+            const asphaltMat = new THREE.MeshStandardMaterial({ color: cfg.asphalt, roughness: 0.8 });
+            const curbA = new THREE.MeshBasicMaterial({ color: cfg.curb });
+            const curbB = new THREE.MeshBasicMaterial({ color: 0xffffff });
+            for (let i = 0; i < cfg.segments; i++) {
+                const p1 = trackPoints[i];
+                const p2 = trackPoints[(i + 1) % cfg.segments];
+                const mid = p1.clone().add(p2).multiplyScalar(0.5);
+                const len = p1.distanceTo(p2) + 3.2;
+                const angle = Math.atan2(p2.x - p1.x, p2.z - p1.z);
+
+                const seg = new THREE.Mesh(new THREE.BoxGeometry(24, 0.12, len), asphaltMat);
+                seg.position.copy(mid);
+                seg.rotation.y = angle;
+                seg.receiveShadow = true;
+                worldGroup.add(seg);
+
+                const cMat = i % 2 === 0 ? curbA : curbB;
+                [-12.5, 12.5].forEach(offset => {
+                    const kerb = new THREE.Mesh(new THREE.BoxGeometry(1.2, 0.18, len), cMat);
+                    kerb.position.set(mid.x + Math.cos(angle) * offset, 0.1, mid.z - Math.sin(angle) * offset);
+                    kerb.rotation.y = angle;
+                    worldGroup.add(kerb);
+                });
+            }
+
+            const step = Math.floor(cfg.segments / 4);
+            [0, step, step * 2, step * 3].forEach((sIdx, i) => {
+                const p1 = trackPoints[sIdx];
+                const p2 = trackPoints[(sIdx + 1) % cfg.segments];
+                const angle = Math.atan2(p2.x - p1.x, p2.z - p1.z);
+                const gate = new THREE.Group();
+                const pMat = new THREE.MeshBasicMaterial({ color: i === 0 ? cfg.curb : 0x00f0ff });
+                const pL = new THREE.Mesh(new THREE.BoxGeometry(0.9, 11, 0.9), pMat); pL.position.set(-12.5, 5.5, 0);
+                const pR = new THREE.Mesh(new THREE.BoxGeometry(0.9, 11, 0.9), pMat); pR.position.set(12.5, 5.5, 0);
+                const bar = new THREE.Mesh(new THREE.BoxGeometry(26, 1.5, 1.0), pMat); bar.position.set(0, 10.6, 0);
+                gate.add(pL, pR, bar);
+                gate.position.copy(p1);
+                gate.rotation.y = angle;
+                worldGroup.add(gate);
+                checkpoints.push({ pos: p1, isStart: i === 0, lastHit: 0 });
+            });
+
+            for (let i = 0; i < 160; i++) {
+                const ang = Math.random() * Math.PI * 2;
+                const innerR = 120 + Math.random() * 340;
+                const outerR = cfg.radius + 260 + Math.random() * 480;
+                [innerR, outerR].forEach(rad => {
+                    const x = Math.cos(ang) * rad;
+                    const z = Math.sin(ang) * rad;
+                    if (idx === 2) {
+                        const h = 18 + Math.random() * 45;
+                        const tower = new THREE.Mesh(
+                            new THREE.BoxGeometry(12, h, 12),
+                            new THREE.MeshStandardMaterial({ color: 0x161826, roughness: 0.4, metalness: 0.6 })
+                        );
+                        tower.position.set(x, h / 2, z);
+                        worldGroup.add(tower);
+                        const neon = new THREE.Mesh(
+                            new THREE.BoxGeometry(12.3, 0.8, 12.3),
+                            new THREE.MeshBasicMaterial({ color: Math.random() > 0.5 ? 0x00f0ff : 0xff2e88 })
+                        );
+                        neon.position.set(x, h - 1.5, z);
+                        worldGroup.add(neon);
+                    } else if (idx === 1) {
+                        const h = 6 + Math.random() * 14;
+                        const rock = new THREE.Mesh(
+                            new THREE.ConeGeometry(5 + Math.random() * 6, h, 6),
+                            new THREE.MeshStandardMaterial({ color: cfg.treeColor, roughness: 0.9 })
+                        );
+                        rock.position.set(x, h / 2, z);
+                        worldGroup.add(rock);
+                    } else {
+                        const gTree = new THREE.Group();
+                        const trunk = new THREE.Mesh(new THREE.CylinderGeometry(0.45, 0.65, 3.8, 6), new THREE.MeshStandardMaterial({ color: cfg.trunkColor }));
+                        trunk.position.y = 1.9;
+                        const leaves = new THREE.Mesh(new THREE.ConeGeometry(3.6, 9.5, 7), new THREE.MeshStandardMaterial({ color: cfg.treeColor }));
+                        leaves.position.y = 6.8;
+                        gTree.add(trunk, leaves);
+                        gTree.position.set(x, 0, z);
+                        worldGroup.add(gTree);
+                    }
+                });
+            }
+
+            playerCar.position.copy(trackPoints[0]);
+            carAngle = Math.atan2(trackPoints[1].x - trackPoints[0].x, trackPoints[1].z - trackPoints[0].z);
+            playerCar.rotation.y = carAngle;
+            speed = 0;
+            lap = 1;
+
+            const rivalColors = [0x00f0ff, 0xffd166, 0x9b5de5, 0x00ff88, 0xff6b35];
+            for (let i = 0; i < 5; i++) {
+                const mesh = buildCar(rivalColors[i]);
+                const wpIdx = (i + 1) % trackPoints.length;
+                const p = trackPoints[wpIdx];
+                const lateral = (i % 2 === 0 ? -4.5 : 4.5);
+                mesh.position.set(p.x + lateral, 0, p.z);
+                worldGroup.add(mesh);
+                rivalCars.push({
+                    mesh,
+                    wpIdx: (wpIdx + 1) % trackPoints.length,
+                    speed: 0.72 + i * 0.085,
+                    lateral,
+                    lap: 1
+                });
+            }
+
+            document.getElementById('map-name').textContent = cfg.name;
+            document.querySelectorAll('.map-select-btn').forEach(btn => {
+                const isSel = Number(btn.getAttribute('data-map')) === idx;
+                btn.className = isSel
+                    ? 'map-select-btn hud-panel px-4 py-2 rounded-xl text-xs font-bold border-2 border-amber-400 text-amber-300 cursor-pointer'
+                    : 'map-select-btn hud-panel px-4 py-2 rounded-xl text-xs font-bold border border-white/20 text-white/80 cursor-pointer';
+            });
+        }
+
+        function switchMap() {
+            const next = (currentMapIdx + 1) % mapConfigs.length;
+            buildMap(next);
+            showToast(`Harita: ${mapConfigs[next].name}`);
+        }
+
+        function switchCar() {
+            carIdx = (carIdx + 1) % carConfigs.length;
+            const cfg = carConfigs[carIdx];
+            playerCar.userData.bodyMat.color.setHex(cfg.color);
+            document.getElementById('car-name').textContent = cfg.name;
+            showToast(`Araç Seçildi: ${cfg.name}`);
+        }
+
+        buildMap(0);
+
+        document.getElementById('map-btn').addEventListener('click', switchMap);
+        document.getElementById('car-btn').addEventListener('click', switchCar);
+        document.querySelectorAll('.map-select-btn').forEach(btn => {
+            btn.addEventListener('click', () => {
+                buildMap(Number(btn.getAttribute('data-map')));
+            });
+        });
+
+        // --- 5. KONTROLLER & PARTİKÜLLER ---
+        const keys = {};
+        window.addEventListener('keydown', e => {
+            keys[e.code] = true;
+            if (e.code === 'KeyC' && started) switchCar();
+            if (e.code === 'KeyM' && started) switchMap();
+        });
+        window.addEventListener('keyup', e => { keys[e.code] = false; });
+        document.querySelectorAll('.touch-btn[data-key]').forEach(btn => {
+            const k = btn.getAttribute('data-key');
+            btn.addEventListener('touchstart', e => { e.preventDefault(); keys[k] = true; }, { passive: false });
+            btn.addEventListener('touchend', e => { e.preventDefault(); keys[k] = false; }, { passive: false });
+        });
+
+        const particles = [];
+        const pGeo = new THREE.SphereGeometry(0.32, 6, 6);
+        function spawnSmoke(x, z, isNos = false) {
+            const m = new THREE.MeshBasicMaterial({ color: isNos ? 0x00f0ff : 0xffffff, transparent: true, opacity: 0.55 });
+            const mesh = new THREE.Mesh(pGeo, m);
+            mesh.position.set(x + (Math.random() - 0.5) * 1.2, 0.3, z + (Math.random() - 0.5) * 1.2);
+            scene.add(mesh);
+            particles.push({ mesh, life: 1.0 });
+        }
+
+        let toastT = null;
+        function showToast(msg) {
+            const el = document.getElementById('toast-msg');
+            el.textContent = msg; el.style.opacity = '1';
+            clearTimeout(toastT);
+            toastT = setTimeout(() => { el.style.opacity = '0'; }, 2000);
+        }
+
+        // --- 6. MİNİ HARİTA ---
+        const miniCanvas = document.getElementById('minimap');
+        const mCtx = miniCanvas.getContext('2d');
+        function drawMinimap() {
+            mCtx.fillStyle = '#0f172a';
+            mCtx.fillRect(0, 0, 130, 130);
+            mCtx.save();
+            mCtx.translate(65, 65);
+            const scale = 0.044;
+            mCtx.strokeStyle = '#64748b';
+            mCtx.lineWidth = 4;
+            mCtx.beginPath();
+            trackPoints.forEach((p, i) => {
+                if (i === 0) mCtx.moveTo(p.x * scale, p.z * scale);
+                else mCtx.lineTo(p.x * scale, p.z * scale);
+            });
+            mCtx.closePath(); mCtx.stroke();
+
+            mCtx.fillStyle = '#00f0ff';
+            rivalCars.forEach(rc => {
+                mCtx.beginPath();
+                mCtx.arc(rc.mesh.position.x * scale, rc.mesh.position.z * scale, 2.8, 0, Math.PI * 2);
+                mCtx.fill();
+            });
+
+            mCtx.fillStyle = '#ff3366';
+            mCtx.beginPath();
+            mCtx.arc(playerCar.position.x * scale, playerCar.position.z * scale, 4, 0, Math.PI * 2);
+            mCtx.fill();
+            mCtx.restore();
+        }
+
+        // --- 7. ANA DÖNGÜ ---
+        let lastTime = performance.now();
+        function animate() {
+            requestAnimationFrame(animate);
+            const now = performance.now();
+            const dt = Math.min((now - lastTime) / 1000, 0.05);
+            lastTime = now;
+
+            if (!started) {
+                const t = now * 0.00025;
+                camera.position.set(playerCar.position.x + Math.cos(t) * 14, 6.5, playerCar.position.z + Math.sin(t) * 14);
+                camera.lookAt(playerCar.position.x, 1.2, playerCar.position.z);
+                renderer.render(scene, camera);
+                return;
+            }
+
+            const cfg = carConfigs[carIdx];
+            const fwd = keys['KeyW'] || keys['ArrowUp'];
+            const bwd = keys['KeyS'] || keys['ArrowDown'];
+            const left = keys['KeyA'] || keys['ArrowLeft'];
+            const right = keys['KeyD'] || keys['ArrowRight'];
+            const drift = keys['Space'];
+            const boost = (keys['ShiftLeft'] || keys['ShiftRight']) && nos > 2 && fwd;
+
+            if (fwd) speed += cfg.accel * (boost ? 1.85 : 1.0);
+            if (bwd) speed -= cfg.accel * 1.1;
+            speed *= drift ? cfg.driftGrip : 0.982;
+            const maxS = cfg.maxSpeed * (boost ? 1.38 : 1.0);
+            speed = Math.max(-0.5, Math.min(maxS, speed));
+
+            if (boost) nos = Math.max(0, nos - dt * 32);
+            else nos = Math.min(100, nos + dt * (drift ? 18 : 7));
+
+            const steer = (drift ? 0.068 : 0.044) * (speed >= 0 ? 1 : -1);
+            if (Math.abs(speed) > 0.03) {
+                if (left) carAngle += steer;
+                if (right) carAngle -= steer;
+            }
+
+            playerCar.position.x += Math.sin(carAngle) * speed;
+            playerCar.position.z += Math.cos(carAngle) * speed;
+            playerCar.rotation.y = carAngle;
+            playerCar.userData.wheels.forEach(w => { w.rotation.x += speed * 0.45; });
+
+            let playerBestWp = 0, minWpDist = Infinity;
+            for (let i = 0; i < trackPoints.length; i++) {
+                const d = playerCar.position.distanceToSquared(trackPoints[i]);
+                if (d < minWpDist) { minWpDist = d; playerBestWp = i; }
+            }
+            const playerTotalProg = lap * trackPoints.length + playerBestWp;
+            let raceRank = 1;
+
+            rivalCars.forEach(rc => {
+                const target = trackPoints[rc.wpIdx];
+                const dx = (target.x + rc.lateral) - rc.mesh.position.x;
+                const dz = target.z - rc.mesh.position.z;
+                if (Math.hypot(dx, dz) < 16) {
+                    rc.wpIdx = (rc.wpIdx + 1) % trackPoints.length;
+                    if (rc.wpIdx === 0) rc.lap++;
+                }
+                const ang = Math.atan2(dx, dz);
+                rc.mesh.rotation.y = ang;
+                rc.mesh.position.x += Math.sin(ang) * rc.speed;
+                rc.mesh.position.z += Math.cos(ang) * rc.speed;
+                rc.mesh.userData.wheels.forEach(w => { w.rotation.x += rc.speed * 0.45; });
+
+                if (rc.lap * trackPoints.length + rc.wpIdx > playerTotalProg) raceRank++;
+            });
+            document.getElementById('pos-val').textContent = `${raceRank}/6`;
+
+            const kmh = Math.round(Math.abs(speed) * 185);
+            if (kmh > topSpeed) topSpeed = kmh;
+
+            if (drift && kmh > 45 && (left || right)) {
+                spawnSmoke(playerCar.position.x - Math.sin(carAngle) * 1.9, playerCar.position.z - Math.cos(carAngle) * 1.9, false);
+                driftPts += Math.round(kmh * 0.35);
+                driftMult = Math.min(5, 1 + Math.floor(driftPts / 800));
+                driftTimer = 1.6;
+                document.getElementById('drift-box').style.opacity = '1';
+                document.getElementById('drift-pts').textContent = driftPts;
+                document.getElementById('drift-mult').textContent = driftMult;
+            } else if (driftTimer > 0) {
+                driftTimer -= dt;
+                if (driftTimer <= 0) {
+                    score += driftPts * driftMult;
+                    driftPts = 0; driftMult = 1;
+                    document.getElementById('drift-box').style.opacity = '0';
+                }
+            }
+            if (boost) {
+                spawnSmoke(playerCar.position.x - Math.sin(carAngle) * 2.2, playerCar.position.z - Math.cos(carAngle) * 2.2, true);
+            }
+
+            for (let i = particles.length - 1; i >= 0; i--) {
+                const p = particles[i];
+                p.life -= dt * 2.5;
+                p.mesh.position.y += dt * 1.2;
+                p.mesh.scale.addScalar(dt * 1.5);
+                p.mesh.material.opacity = Math.max(0, p.life * 0.5);
+                if (p.life <= 0) { scene.remove(p.mesh); p.mesh.material.dispose(); particles.splice(i, 1); }
+            }
+
+            checkpoints.forEach(cp => {
+                if (now - cp.lastHit > 5000 && playerCar.position.distanceTo(cp.pos) < 12) {
+                    cp.lastHit = now;
+                    if (cp.isStart) {
+                        lap++;
+                        score += 1000;
+                        showToast(`🏁 Tur ${lap}! +1000 Puan`);
+                    } else {
+                        score += kmh * 2;
+                        showToast(`⚡ Hız Kapanı: ${kmh} KM/H!`);
+                    }
+                }
+            });
+
+            document.getElementById('speed-val').textContent = kmh;
+            document.getElementById('score-val').textContent = score.toLocaleString('tr-TR');
+            document.getElementById('lap-val').textContent = lap;
+            document.getElementById('top-speed-val').textContent = topSpeed;
+            document.getElementById('nos-bar').style.width = `${nos}%`;
+            document.getElementById('nos-text').textContent = `${Math.round(nos)}%`;
+            document.getElementById('gear-val').textContent = kmh < 5 ? 'N' : Math.min(6, Math.ceil(kmh / 45));
+
+            const targetFov = 65 + Math.min(20, kmh * 0.08) + (boost ? 6 : 0);
+            camera.fov += (targetFov - camera.fov) * 0.1;
+            camera.updateProjectionMatrix();
+
+            const targetCam = new THREE.Vector3(
+                playerCar.position.x - Math.sin(carAngle) * 11.2,
+                playerCar.position.y + 4.4,
+                playerCar.position.z - Math.cos(carAngle) * 11.2
+            );
+            camera.position.lerp(targetCam, 0.14);
+            camera.lookAt(playerCar.position.x, playerCar.position.y + 1.4, playerCar.position.z);
+
+            if (engineOsc && engineGain && audioCtx && soundOn) {
+                engineOsc.frequency.setTargetAtTime(60 + kmh * 1.6, audioCtx.currentTime, 0.06);
+                engineGain.gain.setTargetAtTime(0.06 + (kmh / 250) * 0.08, audioCtx.currentTime, 0.08);
+            }
+
+            drawMinimap();
+            renderer.render(scene, camera);
+        }
+
+        document.getElementById('play-btn').addEventListener('click', () => {
+            initAudio();
+            if (audioCtx && audioCtx.state === 'suspended') audioCtx.resume();
+            started = true;
+            const s = document.getElementById('start-screen');
+            s.style.opacity = '0';
+            setTimeout(() => { s.style.display = 'none'; }, 500);
+            document.getElementById('hud').classList.remove('hidden');
+            showToast('Horizon Apex Festivaline Hoş Geldin!');
+        });
+
+        window.addEventListener('resize', () => {
+            camera.aspect = window.innerWidth / window.innerHeight;
+            camera.updateProjectionMatrix();
+            renderer.setSize(window.innerWidth, window.innerHeight);
+        });
+
+        animate();
+    })();
+    </script>
+</body>
+</html>
